@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>寿命カウントダウン</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #0f172a;
+        --card: #1e293b;
+        --text: #e2e8f0;
+        --accent: #38bdf8;
+        --muted: #94a3b8;
+      }
+
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg: #f8fafc;
+          --card: #ffffff;
+          --text: #0f172a;
+          --accent: #0284c7;
+          --muted: #475569;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+        background: radial-gradient(circle at top, #0ea5e9 0%, var(--bg) 45%);
+        color: var(--text);
+        display: grid;
+        place-items: center;
+        padding: 20px;
+      }
+
+      .app {
+        width: min(760px, 100%);
+        background: color-mix(in srgb, var(--card) 92%, transparent);
+        backdrop-filter: blur(4px);
+        border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+        border-radius: 20px;
+        padding: 28px;
+        box-shadow: 0 20px 40px rgba(15, 23, 42, 0.25);
+      }
+
+      h1 {
+        margin: 0 0 12px;
+        font-size: clamp(1.5rem, 3vw, 2rem);
+      }
+
+      p {
+        margin: 0;
+        color: var(--muted);
+        line-height: 1.6;
+      }
+
+      .controls {
+        margin-top: 24px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+
+      input,
+      button {
+        font-size: 1rem;
+        border-radius: 12px;
+        border: 1px solid color-mix(in srgb, var(--text) 20%, transparent);
+        padding: 12px 14px;
+      }
+
+      input {
+        flex: 1 1 220px;
+        background: color-mix(in srgb, var(--card) 88%, transparent);
+        color: var(--text);
+      }
+
+      button {
+        background: var(--accent);
+        color: white;
+        cursor: pointer;
+        border: none;
+        font-weight: 700;
+        flex: 0 0 auto;
+      }
+
+      .cards {
+        margin-top: 24px;
+        display: grid;
+        gap: 14px;
+        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      }
+
+      .card {
+        background: color-mix(in srgb, var(--card) 92%, transparent);
+        border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+        border-radius: 14px;
+        padding: 16px;
+      }
+
+      .card h2 {
+        margin: 0;
+        font-size: 1rem;
+      }
+
+      .time {
+        margin-top: 10px;
+        font-size: 1.05rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+      }
+
+      .note {
+        margin-top: 20px;
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+
+      .error {
+        margin-top: 10px;
+        color: #f87171;
+        min-height: 1.2em;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <h1>日本の寿命カウントダウン</h1>
+      <p>
+        生年月日を入力すると、日本の<strong>平均寿命（84.3歳）</strong>と
+        <strong>健康寿命（72.6歳）</strong>までの残り時間を表示します。
+      </p>
+
+      <div class="controls">
+        <input id="birthDate" type="date" aria-label="生年月日" />
+        <button id="calculateBtn">残り時間を計算</button>
+      </div>
+      <div id="error" class="error" role="alert" aria-live="polite"></div>
+
+      <section class="cards" aria-live="polite">
+        <article class="card">
+          <h2>平均寿命まで</h2>
+          <div id="lifeResult" class="time">-</div>
+        </article>
+        <article class="card">
+          <h2>健康寿命まで</h2>
+          <div id="healthyResult" class="time">-</div>
+        </article>
+      </section>
+
+      <p class="note">
+        ※ 値は統計の代表値から算出した目安です。医療・生活習慣・環境により個人差があります。
+      </p>
+    </main>
+
+    <script>
+      const AVERAGE_LIFE_EXPECTANCY = 84.3;
+      const AVERAGE_HEALTHY_LIFE_EXPECTANCY = 72.6;
+      const MS_PER_YEAR = 365.2425 * 24 * 60 * 60 * 1000;
+
+      const birthDateInput = document.getElementById("birthDate");
+      const calculateBtn = document.getElementById("calculateBtn");
+      const lifeResult = document.getElementById("lifeResult");
+      const healthyResult = document.getElementById("healthyResult");
+      const errorBox = document.getElementById("error");
+
+      function formatDuration(msRemaining) {
+        const isExpired = msRemaining < 0;
+        let ms = Math.abs(msRemaining);
+
+        const dayMs = 24 * 60 * 60 * 1000;
+        const hourMs = 60 * 60 * 1000;
+        const minuteMs = 60 * 1000;
+
+        const years = Math.floor(ms / MS_PER_YEAR);
+        ms -= years * MS_PER_YEAR;
+        const days = Math.floor(ms / dayMs);
+        ms -= days * dayMs;
+        const hours = Math.floor(ms / hourMs);
+        ms -= hours * hourMs;
+        const minutes = Math.floor(ms / minuteMs);
+
+        const text = `${years}年 ${days}日 ${hours}時間 ${minutes}分`;
+        return isExpired ? `${text} 経過` : `${text} 残り`;
+      }
+
+      function calculateRemaining(birthDate, targetAge) {
+        const targetDate = new Date(birthDate.getTime() + targetAge * MS_PER_YEAR);
+        return targetDate.getTime() - Date.now();
+      }
+
+      function render() {
+        errorBox.textContent = "";
+        const inputValue = birthDateInput.value;
+
+        if (!inputValue) {
+          errorBox.textContent = "生年月日を入力してください。";
+          return;
+        }
+
+        const birthDate = new Date(`${inputValue}T00:00:00`);
+
+        if (Number.isNaN(birthDate.getTime())) {
+          errorBox.textContent = "日付の形式が正しくありません。";
+          return;
+        }
+
+        if (birthDate > new Date()) {
+          errorBox.textContent = "未来の日付は入力できません。";
+          return;
+        }
+
+        const lifeMs = calculateRemaining(birthDate, AVERAGE_LIFE_EXPECTANCY);
+        const healthyMs = calculateRemaining(birthDate, AVERAGE_HEALTHY_LIFE_EXPECTANCY);
+
+        lifeResult.textContent = formatDuration(lifeMs);
+        healthyResult.textContent = formatDuration(healthyMs);
+      }
+
+      calculateBtn.addEventListener("click", render);
+      birthDateInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          render();
+        }
+      });
+    </script>
+  </body>
+</html>
